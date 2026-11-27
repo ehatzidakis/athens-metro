@@ -1,5 +1,5 @@
 import { stationList, directionsFor, display } from './stations.js';
-import { API, trainsFor } from './departures.js';
+import { API, trainsFor, waitParts } from './departures.js';
 
 const REFRESH_MS = 3_000; // API allows 3 requests/second; one every 3 s is well within it
 const $ = (id) => document.getElementById(id);
@@ -76,8 +76,9 @@ function render() {
   const trains = trainsFor(latest.response, station, dir, elapsed, 3);
   $('trains').replaceChildren(...(trains.length ? trains.map((t) => {
     const li = document.createElement('li');
-    const min = Math.floor(t.inSeconds / 60);
-    li.innerHTML = `<span class="mins">${min < 1 ? 'now' : `${min}<small> min</small>`}</span>
+    const parts = waitParts(t.inSeconds);
+    const wait = parts.length ? parts.map(([v, unit]) => `${v}<small> ${unit}</small>`).join(' ') : 'now';
+    li.innerHTML = `<span class="mins">${wait}</span>
       <span class="right"><span class="at">${t.clock}</span>${t.shortRun ? `<span class="via">to ${t.headsign}</span>` : ''}</span>`;
     return li;
   }) : [row('No trains in the next few hours.')]));

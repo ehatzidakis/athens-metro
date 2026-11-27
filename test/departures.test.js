@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { trainsFor, clock } from '../public/departures.js';
+import { trainsFor, clock, waitParts } from '../public/departures.js';
 import { stationList, directionsFor } from '../public/stations.js';
 
 // Trimmed real response for ΣΥΝΤΑΓΜΑ, captured 2026-11-27 ~00:33 Athens (some rows added for coverage).
@@ -58,4 +58,12 @@ test('countdown subtracts time since fetch and drops departed trains', () => {
 test('clock wraps after midnight', () => {
   assert.equal(clock('24:43'), '00:43');
   assert.equal(clock('05:06'), '05:06');
+});
+
+test('waits over an hour show hours and minutes', () => {
+  assert.deepEqual(waitParts(30), []);
+  assert.deepEqual(waitParts(59 * 60 + 59), [[59, 'min']]);
+  assert.deepEqual(waitParts(3600), [[1, 'h']]);
+  assert.deepEqual(waitParts(75 * 60 + 20), [[1, 'h'], [15, 'min']]);
+  assert.deepEqual(waitParts(14870), [[4, 'h'], [7, 'min']]);
 });

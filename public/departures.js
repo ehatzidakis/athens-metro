@@ -29,3 +29,12 @@ export function clock(t) {
   const [h, m] = t.split(':');
   return `${String(Number(h) % 24).padStart(2, '0')}:${m}`;
 }
+
+/** Wait as display parts: [] means "now", otherwise [[value, unit], ...], e.g. 75 min → [[1, 'h'], [15, 'min']]. */
+export function waitParts(seconds) {
+  const total = Math.floor(seconds / 60);
+  if (total < 1) return [];
+  if (total < 60) return [[total, 'min']];
+  const h = Math.floor(total / 60), m = total % 60;
+  return m ? [[h, 'h'], [m, 'min']] : [[h, 'h']];
+}
