@@ -9,7 +9,7 @@ the browser (it sends `Access-Control-Allow-Origin: *`, so no proxy is needed).
 
 Things to know about that API (checked 2026-11-27):
 
-- It is a third-party service, not OASA/STASY. No SLA, and it rate-limits (HTTP 429) if hammered. The app fetches once a minute.
+- It is a third-party service, not OASA/STASY. No SLA, and it rate-limits at 3 requests/second (HTTP 429). The app fetches every 3 seconds, skips while a request is still running, and pauses when the app is in the background.
 - It returns `"indicative": true`: times come from the STASY timetable, not live train positions.
 - Stop names must be upper case without accents, using its own spellings (`ΚΕΡΑΜΙΚΟΣ`, `ΑΓ. ΔΗΜΗΤΡΙΟΣ`, `Δ. ΠΛΑΚΕΝΤΙΑΣ`, `ΕΛ. ΒΕΝΙΖΕΛΟΣ`).
 - There is no stop-list endpoint, so the station list lives in `public/stations.js`. Λαρίσης, Παιανία-Κάντζα and the M2 Νέος Κόσμος

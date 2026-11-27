@@ -1,7 +1,7 @@
 import { stationList, directionsFor, display } from './stations.js';
 import { API, trainsFor } from './departures.js';
 
-const REFRESH_MS = 60_000;
+const REFRESH_MS = 3_000; // API allows 3 requests/second; one every 3 s is well within it
 const $ = (id) => document.getElementById(id);
 const store = {
   get: (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
@@ -12,6 +12,7 @@ const stations = stationList();
 let station = stations.find((s) => s.api === store.get('station')) ?? stations.find((s) => s.api === 'ΣΥΝΤΑΓΜΑ');
 let dirKey = store.get('dir');
 let latest = null; // { response, fetchedAt, stale }
+let inFlight = false;
 
 for (const s of stations) $('station').add(new Option(`${s.name}  ·  ${s.lines.join(' ')}`, s.api));
 $('station').value = station.api;
@@ -40,10 +41,16 @@ function renderDirs() {
 }
 
 async function load() {
+  if (inFlight || document.hidden) return; // no overlapping requests, none while the app is in the background
+  inFlight = true;
+  try { await fetchStation(); } finally { inFlight = false; }
+}
+
+async function fetchStation() {
   const api = station.api;
   const cacheKey = `resp:${api}`;
   try {
-    const res = await fetch(`${API}?stop=${encodeURIComponent(api)}&n=12`);
+    const res = await fetch(`${API}?stop=${encodeURIComponent(api)}&n=12`, { cache: 'no-store' });
     if (!res.ok) throw new Error(res.status === 429 ? 'Too many requests, retrying soon' : `Server said ${res.status}`);
     const response = await res.json();
     if (api !== station.api) return; // user switched station meanwhile
@@ -75,7 +82,7 @@ function render() {
     return li;
   }) : [row('No trains in the next few hours.')]));
 
-  const ago = elapsed < 60 ? 'just now' : `${Math.floor(elapsed / 60)} min ago`;
+  const ago = elapsed < 10 ? 'just now' : elapsed < 60 ? `${elapsed} s ago` : `${Math.floor(elapsed / 60)} min ago`;
   $('status').textContent = latest.stale
     ? `Offline (${latest.error}). Showing times saved ${ago}.`
     : `Updated ${ago}.`;
@@ -91,7 +98,7 @@ function row(text) {
 renderDirs();
 load();
 setInterval(load, REFRESH_MS);
-setInterval(render, 5_000);
+setInterval(render, 1_000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
