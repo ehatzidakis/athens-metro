@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Next Metro</title>
+  <meta name="theme-color" content="#111418">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Metro">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Next metro</h1>
+      <span id="clock" aria-live="off"></span>
+    </header>
+
+    <p id="sample" class="banner" hidden>Sample timetable. Run <code>npm run build-data</code> with the STASY GTFS feed for real times.</p>
+
+    <label for="station">Station</label>
+    <select id="station"></select>
+
+    <div id="dirs" class="dirs" role="radiogroup" aria-label="Direction"></div>
+
+    <ol id="trains" class="trains" aria-live="polite"></ol>
+
+    <p class="note">Scheduled times from the STASY timetable, not live positions. <span id="generated"></span></p>
+  </main>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

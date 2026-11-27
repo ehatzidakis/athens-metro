@@ -1,0 +1,21 @@
+{
+  "name": "athens-metro",
+  "version": "1.0.0",
+  "description": "Next 3 Athens metro trains for a stop and direction",
+  "directories": {
+    "test": "test"
+  },
+  "scripts": {
+    "build-data": "node scripts/build-data.mjs",
+    "build-sample": "SAMPLE=1 node scripts/build-data.mjs test/fixture public/data/metro.json",
+    "test": "node --test test/*.test.js",
+    "dev": "npx serve public"
+  },
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {
+    "fflate": "^0.8.2"
+  },
+  "private": true,
+  "type": "module"
+}

@@ -1,0 +1,4 @@
+route_id,route_short_name,route_long_name,route_type,route_color
+1,M1,Line 1,1,00A651
+2,M2,Line 2,1,E2231A
+3,M3,Line 3,1,0072BC
