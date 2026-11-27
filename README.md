@@ -1,29 +1,28 @@
 # Next Metro (Athens)
 
-Pick a station and a direction, see the next three trains. Plain HTML/JS, no framework, no build step for the page.
+Pick a station and a direction, see the next three trains. Plain HTML/JS, no framework, no build step.
 
-## Important: these are scheduled times, not live
+## Data source
 
-Athens metro (STASY, lines 1–3) has no public real-time arrivals feed. The OASA telematics API
-(`telematics.oasa.gr/api/?act=getStopArrivals…`) covers buses and trolleys only. So this app reads STASY's
-published GTFS timetable and computes the next departures in the browser. The metro runs close to timetable,
-so this is usually good to within a minute or two.
+Departures come from `https://transit.haroldpoi.dev/v1/rail/stasy/departures?stop=<NAME>`, called straight from
+the browser (it sends `Access-Control-Allow-Origin: *`, so no proxy is needed).
 
-## Get real data
+Things to know about that API (checked 2026-11-27):
 
-The repo ships with a **sample** timetable (a few stations, fake 5/9-minute headways) so the page works out of the box.
+- It is a third-party service, not OASA/STASY. No SLA, and it rate-limits (HTTP 429) if hammered. The app fetches once a minute.
+- It returns `"indicative": true`: times come from the STASY timetable, not live train positions.
+- Stop names must be upper case without accents, using its own spellings (`ΚΕΡΑΜΙΚΟΣ`, `ΑΓ. ΔΗΜΗΤΡΙΟΣ`, `Δ. ΠΛΑΚΕΝΤΙΑΣ`, `ΕΛ. ΒΕΝΙΖΕΛΟΣ`).
+- There is no stop-list endpoint, so the station list lives in `public/stations.js`. Λαρίσης, Παιανία-Κάντζα and the M2 Νέος Κόσμος
+  station did not answer under any name tried, so they are hidden (marked with `?`).
+- Responses include tram (T6/T7) rows at some stops; the app ignores anything that isn't M1–M3.
 
-1. Download the STASY GTFS feed from data.gov.gr (search "ΣΤΑΣΥ GTFS" / "STASY GTFS"). If it is a `.rar`, extract it.
-2. `npm install`
-3. `npm run build-data -- path/to/feed.zip` (or the extracted folder). This writes `public/data/metro.json`.
-4. Commit the JSON. Repeat when STASY publishes a new timetable.
+If the API is unreachable, the app shows the last saved response for that station and keeps counting down.
 
 ## Develop
 
 ```
-npm install
-npm test          # schedule logic tests
-npm run dev       # serves public/ on http://localhost:3000
+npm test      # direction/countdown logic
+npm run dev   # serves public/ locally
 ```
 
 ## Deploy (Vercel)
@@ -32,12 +31,10 @@ Import the GitHub repo in Vercel. `vercel.json` sets `public/` as the output fol
 
 ## iPhone
 
-Open the site in Safari, Share → Add to Home Screen. It opens full-screen, remembers your station and direction,
-and keeps working offline (service worker caches the timetable).
+Open the site in Safari, Share → Add to Home Screen. It opens full-screen and remembers your station and direction.
 
 ## Files
 
-- `public/schedule.js` – next-departures logic (Athens time zone, after-midnight trips, holiday exceptions)
-- `public/app.js` – UI
-- `scripts/build-data.mjs` – GTFS → compact JSON
-- `test/fixture/` – the sample GTFS feed
+- `public/stations.js` – line order and API station names
+- `public/departures.js` – picks the next 3 trains for a direction (short runs like M2 → ΣΕΠΟΛΙΑ count)
+- `public/app.js` – UI, fetching, offline fallback

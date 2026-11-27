@@ -1,69 +1,97 @@
-import { nextDepartures, athensParts } from './schedule.js';
+import { stationList, directionsFor, display } from './stations.js';
+import { API, trainsFor } from './departures.js';
 
-const LINE_COLORS = { 1: '#00A651', 2: '#E2231A', 3: '#0072BC' };
+const REFRESH_MS = 60_000;
 const $ = (id) => document.getElementById(id);
 const store = {
-  get: (k) => { try { return localStorage.getItem(k); } catch { return null; } },
-  set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } },
+  get: (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
+  set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } },
 };
 
-const data = await fetch('data/metro.json').then((r) => r.json());
-$('sample').hidden = !data.sample;
-$('generated').textContent = `Data built ${new Date(data.generated).toLocaleDateString('en-GB')}.`;
-
-let station = data.stations.find((s) => s.name === store.get('station')) ?? data.stations[0];
+const stations = stationList();
+let station = stations.find((s) => s.api === store.get('station')) ?? stations.find((s) => s.api === 'ΣΥΝΤΑΓΜΑ');
 let dirKey = store.get('dir');
+let latest = null; // { response, fetchedAt, stale }
 
-for (const s of data.stations) {
-  const o = new Option(`${s.name}  ·  ${s.lines.map((l) => 'M' + l).join(' ')}`, s.name);
-  $('station').add(o);
-}
-$('station').value = station.name;
+for (const s of stations) $('station').add(new Option(`${s.name}  ·  ${s.lines.join(' ')}`, s.api));
+$('station').value = station.api;
 $('station').addEventListener('change', (e) => {
-  station = data.stations.find((s) => s.name === e.target.value);
-  store.set('station', station.name);
+  station = stations.find((s) => s.api === e.target.value);
+  store.set('station', station.api);
+  latest = null;
   renderDirs();
+  load();
 });
 
 function renderDirs() {
-  if (!station.dirs.some((d) => d.key === dirKey)) dirKey = station.dirs[0]?.key;
-  $('dirs').replaceChildren(...station.dirs.map((d) => {
+  const dirs = directionsFor(station);
+  if (!dirs.some((d) => d.key === dirKey)) dirKey = dirs[0]?.key;
+  $('dirs').replaceChildren(...dirs.map((d) => {
     const b = document.createElement('button');
     b.type = 'button';
-    b.role = 'radio';
-    b.ariaChecked = String(d.key === dirKey);
-    b.style.setProperty('--line', d.color ?? LINE_COLORS[d.line] ?? '#888');
-    b.innerHTML = `<span class="pill">M${d.line}</span><span>to ${d.headsign}</span>`;
+    b.setAttribute('role', 'radio');
+    b.setAttribute('aria-checked', String(d.key === dirKey));
+    b.style.setProperty('--line', d.color);
+    b.innerHTML = `<span class="pill">${d.line}</span><span>to ${display(d.terminus)}</span>`;
     b.onclick = () => { dirKey = d.key; store.set('dir', dirKey); renderDirs(); };
     return b;
   }));
-  renderTrains();
+  render();
 }
 
-function renderTrains() {
-  const now = new Date();
-  const { sec } = athensParts(now);
-  $('clock').textContent = `${String(Math.floor(sec / 3600)).padStart(2, '0')}:${String(Math.floor(sec / 60) % 60).padStart(2, '0')}`;
-  const dir = station.dirs.find((d) => d.key === dirKey);
-  if (!dir) { $('trains').replaceChildren(); return; }
-  const trains = nextDepartures(data.services, dir, now, 3);
-  if (!trains.length) {
-    const li = document.createElement('li');
-    li.className = 'empty';
-    li.textContent = 'No more trains scheduled.';
-    $('trains').replaceChildren(li);
-    return;
+async function load() {
+  const api = station.api;
+  const cacheKey = `resp:${api}`;
+  try {
+    const res = await fetch(`${API}?stop=${encodeURIComponent(api)}&n=12`);
+    if (!res.ok) throw new Error(res.status === 429 ? 'Too many requests, retrying soon' : `Server said ${res.status}`);
+    const response = await res.json();
+    if (api !== station.api) return; // user switched station meanwhile
+    latest = { response, fetchedAt: Date.now(), stale: false };
+    store.set(cacheKey, latest);
+  } catch (err) {
+    if (api !== station.api) return;
+    const saved = store.get(cacheKey);
+    latest = saved ? { ...saved, stale: true, error: err.message } : { response: null, error: err.message };
   }
-  $('trains').replaceChildren(...trains.map((t) => {
+  render();
+}
+
+function render() {
+  const athens = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Athens', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  $('clock').textContent = athens.format(new Date());
+
+  const dir = directionsFor(station).find((d) => d.key === dirKey);
+  if (!latest || !dir) { $('trains').replaceChildren(row('Loading…')); $('status').textContent = ''; return; }
+  if (!latest.response) { $('trains').replaceChildren(row(`Couldn’t load departures. ${latest.error}.`)); $('status').textContent = ''; return; }
+
+  const elapsed = Math.round((Date.now() - latest.fetchedAt) / 1000);
+  const trains = trainsFor(latest.response, station, dir, elapsed, 3);
+  $('trains').replaceChildren(...(trains.length ? trains.map((t) => {
     const li = document.createElement('li');
     const min = Math.floor(t.inSeconds / 60);
-    li.innerHTML = `<span class="mins">${min < 1 ? 'now' : `${min}<small> min</small>`}</span><span class="at">${t.clock}</span>`;
+    li.innerHTML = `<span class="mins">${min < 1 ? 'now' : `${min}<small> min</small>`}</span>
+      <span class="right"><span class="at">${t.clock}</span>${t.shortRun ? `<span class="via">to ${t.headsign}</span>` : ''}</span>`;
     return li;
-  }));
+  }) : [row('No trains in the next few hours.')]));
+
+  const ago = elapsed < 60 ? 'just now' : `${Math.floor(elapsed / 60)} min ago`;
+  $('status').textContent = latest.stale
+    ? `Offline (${latest.error}). Showing times saved ${ago}.`
+    : `Updated ${ago}.`;
+}
+
+function row(text) {
+  const li = document.createElement('li');
+  li.className = 'empty';
+  li.textContent = text;
+  return li;
 }
 
 renderDirs();
-setInterval(renderTrains, 15_000);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) renderTrains(); });
+load();
+setInterval(load, REFRESH_MS);
+setInterval(render, 5_000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');

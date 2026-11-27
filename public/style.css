@@ -35,8 +35,9 @@ select {
 .trains li:first-child .mins { font-size: 44px; }
 .mins { font-size: 32px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
 .mins small { font-size: 15px; font-weight: 500; color: var(--muted); }
+.right { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
 .at { color: var(--muted); font-variant-numeric: tabular-nums; font-size: 18px; }
+.via { font-size: 13px; color: var(--muted); }
 .empty { color: var(--muted); }
-.banner { background: #fff4d6; color: #5a4300; border-radius: 10px; padding: 10px 12px; font-size: 14px; }
 .note { color: var(--muted); font-size: 13px; margin-top: 20px; }
 code { font-size: 0.9em; }

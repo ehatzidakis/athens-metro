@@ -20,8 +20,6 @@
       <span id="clock" aria-live="off"></span>
     </header>
 
-    <p id="sample" class="banner" hidden>Sample timetable. Run <code>npm run build-data</code> with the STASY GTFS feed for real times.</p>
-
     <label for="station">Station</label>
     <select id="station"></select>
 
@@ -29,7 +27,7 @@
 
     <ol id="trains" class="trains" aria-live="polite"></ol>
 
-    <p class="note">Scheduled times from the STASY timetable, not live positions. <span id="generated"></span></p>
+    <p class="note"><span id="status"></span> Indicative times from the STASY timetable, not live train positions.</p>
   </main>
   <script type="module" src="app.js"></script>
 </body>
