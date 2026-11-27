@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { trainsFor, clock, waitParts } from '../public/departures.js';
-import { stationList, directionsFor } from '../public/stations.js';
+import { stationList, directionsFor, FAVORITES } from '../public/stations.js';
 
 // Trimmed real response for ΣΥΝΤΑΓΜΑ, captured 2026-11-27 ~00:33 Athens (some rows added for coverage).
 const syntagma = {
@@ -66,4 +66,9 @@ test('waits over an hour show hours and minutes', () => {
   assert.deepEqual(waitParts(3600), [[1, 'h']]);
   assert.deepEqual(waitParts(75 * 60 + 20), [[1, 'h'], [15, 'min']]);
   assert.deepEqual(waitParts(14870), [[4, 'h'], [7, 'min']]);
+});
+
+test('every favourite is a known station', () => {
+  const apis = stationList().map((s) => s.api);
+  for (const f of FAVORITES) assert.ok(apis.includes(f), f);
 });

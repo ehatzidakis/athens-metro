@@ -32,6 +32,9 @@ export const DISPLAY = {
 };
 export const display = (name) => DISPLAY[name] ?? name;
 
+// Shown first in the picker, in this order.
+export const FAVORITES = ['ΚΑΤΩ ΠΑΤΗΣΙΑ', 'ΗΡΑΚΛΕΙΟ', 'ΝΕΑ ΙΩΝΙΑ', 'ΜΟΝΑΣΤΗΡΑΚΙ', 'ΣΥΝΤΑΓΜΑ', 'ΠΑΝΕΠΙΣΤΗΜΙΟ', 'ΣΥΓΓΡΟΥ-ΦΙΞ'];
+
 const unverified = (s) => s.endsWith('?');
 
 /** Every station the API answers for, sorted, with the lines it is on. */

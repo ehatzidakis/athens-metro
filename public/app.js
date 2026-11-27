@@ -1,4 +1,4 @@
-import { stationList, directionsFor, display } from './stations.js';
+import { stationList, directionsFor, display, FAVORITES } from './stations.js';
 import { API, trainsFor, waitParts } from './departures.js';
 
 const REFRESH_MS = 3_000; // API allows 3 requests/second; one every 3 s is well within it
@@ -14,7 +14,12 @@ let dirKey = store.get('dir');
 let latest = null; // { response, fetchedAt, stale }
 let inFlight = false;
 
-for (const s of stations) $('station').add(new Option(`${s.name}  ·  ${s.lines.join(' ')}`, s.api));
+const option = (s) => new Option(`${s.name}  ·  ${s.lines.join(' ')}`, s.api);
+const group = (label, list) => { const g = document.createElement('optgroup'); g.label = label; g.append(...list.map(option)); return g; };
+$('station').append(
+  group('Favourites', FAVORITES.map((api) => stations.find((s) => s.api === api)).filter(Boolean)),
+  group('All stations', stations.filter((s) => !FAVORITES.includes(s.api))),
+);
 $('station').value = station.api;
 $('station').addEventListener('change', (e) => {
   station = stations.find((s) => s.api === e.target.value);
