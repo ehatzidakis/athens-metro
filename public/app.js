@@ -1,5 +1,5 @@
 import { stationList, directionsFor, display, FAVORITES } from './stations.js';
-import { API, trainsFor, waitParts } from './departures.js';
+import { API, trainsFor, waitParts, previousStop, segmentSeconds, progress, DEFAULT_SEGMENT_S } from './departures.js';
 
 const REFRESH_MS = 3_000; // API allows 3 requests/second; one every 3 s is well within it
 const $ = (id) => document.getElementById(id);
@@ -13,6 +13,8 @@ let station = stations.find((s) => s.api === store.get('station')) ?? stations.f
 let dirKey = store.get('dir');
 let latest = null; // { response, fetchedAt, stale }
 let inFlight = false;
+let prev = null; // previous stop's response, for the travel time to this station: { api, response, fetchedAt }
+const PREV_REFRESH_MS = 30_000;
 
 const option = (s) => new Option(`${s.name}  ·  ${s.lines.join(' ')}`, s.api);
 const group = (label, list) => { const g = document.createElement('optgroup'); g.label = label; g.append(...list.map(option)); return g; };
@@ -39,7 +41,7 @@ function renderDirs() {
     b.setAttribute('aria-checked', String(d.key === dirKey));
     b.style.setProperty('--line', d.color);
     b.innerHTML = `<span class="pill">${d.line}</span><span>to ${display(d.terminus)}</span>`;
-    b.onclick = () => { dirKey = d.key; store.set('dir', dirKey); renderDirs(); };
+    b.onclick = () => { dirKey = d.key; store.set('dir', dirKey); renderDirs(); load(); };
     return b;
   }));
   render();
@@ -48,7 +50,10 @@ function renderDirs() {
 async function load() {
   if (inFlight || document.hidden) return; // no overlapping requests, none while the app is in the background
   inFlight = true;
-  try { await fetchStation(); } finally { inFlight = false; }
+  try {
+    await fetchStation();
+    await fetchPrevious(); // sequential, so at most one request at a time
+  } finally { inFlight = false; }
 }
 
 async function fetchStation() {
@@ -69,16 +74,49 @@ async function fetchStation() {
   render();
 }
 
+async function fetchPrevious() {
+  const dir = directionsFor(station).find((d) => d.key === dirKey);
+  const api = dir && previousStop(station, dir);
+  if (!api || (prev?.api === api && Date.now() - prev.fetchedAt < PREV_REFRESH_MS)) return;
+  try {
+    const res = await fetch(`${API}?stop=${encodeURIComponent(api)}&n=12`, { cache: 'no-store' });
+    if (res.ok) prev = { api, response: await res.json(), fetchedAt: Date.now() };
+  } catch { /* keep the old one; the bar falls back to a 2-minute guess */ }
+  render();
+}
+
+function renderJourney(dir, train) {
+  const prevApi = previousStop(station, dir);
+  const bar = $('journey');
+  if (!train || !prevApi) { bar.hidden = true; return; }
+  const prevResp = prev?.api === prevApi ? prev : null;
+  const segment = segmentSeconds(train, dir, prevResp?.response, prevResp ? Math.round((Date.now() - prevResp.fetchedAt) / 1000) : 0)
+    ?? DEFAULT_SEGMENT_S;
+  const { fraction, waitingAtPrev } = progress(train, segment);
+  bar.hidden = false;
+  bar.style.setProperty('--line', dir.color);
+  $('train').style.left = `${(fraction * 100).toFixed(1)}%`;
+  $('jPrev').textContent = display(prevApi);
+  $('jHere').textContent = station.name;
+  $('jText').textContent = fraction >= 1 ? 'Arriving'
+    : waitingAtPrev > 0 ? `Reaches ${display(prevApi)} in ${fmt(waitingAtPrev)}`
+    : 'On its way';
+}
+
+const fmt = (s) => { const p = waitParts(s); return p.length ? p.map(([v, u]) => `${v} ${u}`).join(' ') : 'under 30 s'; };
+
 function render() {
   const athens = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Athens', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
   $('clock').textContent = athens.format(new Date());
 
   const dir = directionsFor(station).find((d) => d.key === dirKey);
+  if (!latest?.response || !dir) $('journey').hidden = true;
   if (!latest || !dir) { $('trains').replaceChildren(row('Loading…')); $('status').textContent = ''; return; }
   if (!latest.response) { $('trains').replaceChildren(row(`Couldn’t load departures. ${latest.error}.`)); $('status').textContent = ''; return; }
 
   const elapsed = Math.round((Date.now() - latest.fetchedAt) / 1000);
   const trains = trainsFor(latest.response, station, dir, elapsed, 3);
+  renderJourney(dir, trains[0]);
   $('trains').replaceChildren(...(trains.length ? trains.map((t) => {
     const li = document.createElement('li');
     const parts = waitParts(t.inSeconds);

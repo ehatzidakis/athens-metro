@@ -18,7 +18,7 @@ export function trainsFor(response, station, dir, elapsed = 0, n = 3) {
       return { ...d, side: there < 0 ? 0 : Math.sign(there - here) };
     })
     .filter((d) => d.side === dir.sign)
-    .map((d) => ({ inSeconds: d.in_s - elapsed, clock: clock(d.t), headsign: display(d.headsign), shortRun: d.headsign !== dir.terminus }))
+    .map((d) => ({ inSeconds: d.in_s - elapsed, clock: clock(d.t), headsign: display(d.headsign), rawHeadsign: d.headsign, shortRun: d.headsign !== dir.terminus }))
     .filter((d) => d.inSeconds > -30)
     .sort((a, b) => a.inSeconds - b.inSeconds)
     .slice(0, n);
@@ -42,4 +42,38 @@ export function waitParts(seconds) {
   if (total < 60) return [[steps % 2 ? `${total}:30` : total, 'min']];
   const h = Math.floor(total / 60), m = total % 60;
   return m ? [[h, 'h'], [m, 'min']] : [[h, 'h']];
+}
+
+/** Guess used when the previous stop's timetable doesn't show the same train. Athens metro hops are mostly 1.5–2.5 min. */
+export const DEFAULT_SEGMENT_S = 120;
+
+/** The stop a train in this direction calls at just before `station`, or null if trains start here. */
+export function previousStop(station, dir) {
+  const stops = LINES[dir.line].stops;
+  for (let i = stops.indexOf(station.api) - dir.sign; i >= 0 && i < stops.length; i -= dir.sign) {
+    if (!stops[i].endsWith('?')) return stops[i]; // skip stations the API doesn't know
+  }
+  return null;
+}
+
+/**
+ * Seconds the train needs from the previous stop to this one, read from the previous stop's
+ * timetable: the latest departure there of the same line and headsign that is before this train's
+ * time here. Returns null when no plausible match (then use DEFAULT_SEGMENT_S).
+ */
+export function segmentSeconds(train, dir, prevResponse, prevElapsed = 0) {
+  let best = null;
+  for (const d of prevResponse?.departures ?? []) {
+    if (d.line !== dir.line || d.headsign !== train.rawHeadsign) continue;
+    const gap = train.inSeconds - (d.in_s - prevElapsed);
+    if (gap >= 30 && gap <= 600 && (best === null || gap < best)) best = gap;
+  }
+  return best;
+}
+
+/** Where to draw the train: 0 = at the previous stop, 1 = at this station. */
+export function progress(train, segment) {
+  if (train.inSeconds <= 0) return { fraction: 1, waitingAtPrev: 0 };
+  if (train.inSeconds >= segment) return { fraction: 0, waitingAtPrev: train.inSeconds - segment };
+  return { fraction: 1 - train.inSeconds / segment, waitingAtPrev: 0 };
 }

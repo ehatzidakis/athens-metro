@@ -29,6 +29,16 @@
 
     <p class="note"><span id="status"></span> Indicative times from the STASY timetable, not live train positions.</p>
   </main>
+
+  <footer id="journey" class="journey" hidden aria-live="off">
+    <div class="track">
+      <span class="dot start"></span><span class="dot end"></span>
+      <span id="train" class="train" aria-hidden="true">
+        <svg viewBox="0 0 48 24" width="40" height="20"><rect x="1" y="3" width="44" height="16" rx="7" fill="var(--line)"/><path d="M38 3h0a7 7 0 0 1 7 7v2H36V5a2 2 0 0 1 2-2z" fill="#fff" opacity=".35"/><rect x="7" y="7" width="7" height="5" rx="1.5" fill="#fff"/><rect x="17" y="7" width="7" height="5" rx="1.5" fill="#fff"/><rect x="27" y="7" width="7" height="5" rx="1.5" fill="#fff"/><circle cx="12" cy="21" r="2" fill="var(--muted)"/><circle cx="34" cy="21" r="2" fill="var(--muted)"/></svg>
+      </span>
+    </div>
+    <div class="labels"><span id="jPrev"></span><span id="jText" class="mid"></span><span id="jHere"></span></div>
+  </footer>
   <script type="module" src="app.js"></script>
 </body>
 </html>

@@ -16,6 +16,10 @@ Things to know about that API (checked 2026-11-27):
   station did not answer under any name tried, so they are hidden (marked with `?`).
 - Responses include tram (T6/T7) rows at some stops; the app ignores anything that isn't M1–M3.
 
+The bar at the bottom moves a small train from the previous stop to your station for the next train.
+Travel time for that hop is read from the previous stop's timetable (same line and headsign, fetched every 30 s);
+if no matching train is found there (e.g. a train that starts at your station), it assumes 2 minutes. It is timetable-based too, not a live position.
+
 If the API is unreachable, the app shows the last saved response for that station and keeps counting down.
 
 ## Develop

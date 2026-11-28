@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { trainsFor, clock, waitParts } from '../public/departures.js';
+import { trainsFor, clock, waitParts, previousStop, segmentSeconds, progress } from '../public/departures.js';
 import { stationList, directionsFor, FAVORITES } from '../public/stations.js';
 
 // Trimmed real response for ΣΥΝΤΑΓΜΑ, captured 2026-11-27 ~00:33 Athens (some rows added for coverage).
@@ -80,4 +80,31 @@ test('under an hour counts down in 30-second steps', () => {
   assert.deepEqual(waitParts(149), [[2, 'min']]);
   assert.deepEqual(waitParts(45), [['0:30', 'min']]);
   assert.deepEqual(waitParts(30), [['0:30', 'min']]);
+});
+
+test('previous stop follows the direction and skips unknown stations', () => {
+  assert.equal(previousStop(station, dir('M2|ΕΛΛΗΝΙΚΟ')), 'ΠΑΝΕΠΙΣΤΗΜΙΟ');
+  assert.equal(previousStop(station, dir('M2|ΑΝΘΟΥΠΟΛΗ')), 'ΑΚΡΟΠΟΛΗ');
+  const meta = stationList().find((s) => s.api === 'ΜΕΤΑΞΟΥΡΓΕΙΟ');
+  const toEll = directionsFor(meta).find((d) => d.key === 'M2|ΕΛΛΗΝΙΚΟ');
+  assert.equal(previousStop(meta, toEll), 'ΑΤΤΙΚΗ'); // ΛΑΡΙΣΑ is unverified, skipped
+  const kifisia = stationList().find((s) => s.api === 'ΚΗΦΙΣΙΑ');
+  assert.equal(previousStop(kifisia, directionsFor(kifisia)[0]), null);
+});
+
+test('segment time comes from the previous stop timetable', () => {
+  const train = trainsFor(syntagma, station, dir('M2|ΕΛΛΗΝΙΚΟ'))[0]; // in 788 s
+  const prev = { departures: [
+    { line: 'M2', headsign: 'ΕΛΛΗΝΙΚΟ', t: '24:44', in_s: 690 },
+    { line: 'M2', headsign: 'ΕΛΛΗΝΙΚΟ', t: '24:32', in_s: 0 },
+    { line: 'M2', headsign: 'ΑΝΘΟΥΠΟΛΗ', t: '24:45', in_s: 760 },
+  ] };
+  assert.equal(segmentSeconds(train, dir('M2|ΕΛΛΗΝΙΚΟ'), prev), 98);
+  assert.equal(segmentSeconds(train, dir('M2|ΕΛΛΗΝΙΚΟ'), { departures: [] }), null);
+});
+
+test('progress is 0 before the previous stop and fills to 1 on arrival', () => {
+  assert.deepEqual(progress({ inSeconds: 300 }, 120), { fraction: 0, waitingAtPrev: 180 });
+  assert.deepEqual(progress({ inSeconds: 60 }, 120), { fraction: 0.5, waitingAtPrev: 0 });
+  assert.deepEqual(progress({ inSeconds: -5 }, 120), { fraction: 1, waitingAtPrev: 0 });
 });
