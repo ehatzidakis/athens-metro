@@ -30,11 +30,16 @@ export function clock(t) {
   return `${String(Number(h) % 24).padStart(2, '0')}:${m}`;
 }
 
-/** Wait as display parts: [] means "now", otherwise [[value, unit], ...], e.g. 75 min → [[1, 'h'], [15, 'min']]. */
+/**
+ * Wait as display parts, like the platform monitors: under an hour it counts down in
+ * 30-second steps (3 → 2:30 → 2 min). [] means "now", otherwise [[value, unit], ...],
+ * e.g. 150 s → [['2:30', 'min']], 75 min → [[1, 'h'], [15, 'min']].
+ */
 export function waitParts(seconds) {
-  const total = Math.floor(seconds / 60);
-  if (total < 1) return [];
-  if (total < 60) return [[total, 'min']];
+  const steps = Math.floor(seconds / 30); // whole 30-second steps, rounded down
+  if (steps < 1) return [];
+  const total = Math.floor(steps / 2);
+  if (total < 60) return [[steps % 2 ? `${total}:30` : total, 'min']];
   const h = Math.floor(total / 60), m = total % 60;
   return m ? [[h, 'h'], [m, 'min']] : [[h, 'h']];
 }

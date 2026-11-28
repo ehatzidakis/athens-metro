@@ -61,8 +61,8 @@ test('clock wraps after midnight', () => {
 });
 
 test('waits over an hour show hours and minutes', () => {
-  assert.deepEqual(waitParts(30), []);
-  assert.deepEqual(waitParts(59 * 60 + 59), [[59, 'min']]);
+  assert.deepEqual(waitParts(29), []);
+  assert.deepEqual(waitParts(59 * 60 + 59), [['59:30', 'min']]);
   assert.deepEqual(waitParts(3600), [[1, 'h']]);
   assert.deepEqual(waitParts(75 * 60 + 20), [[1, 'h'], [15, 'min']]);
   assert.deepEqual(waitParts(14870), [[4, 'h'], [7, 'min']]);
@@ -71,4 +71,13 @@ test('waits over an hour show hours and minutes', () => {
 test('every favourite is a known station', () => {
   const apis = stationList().map((s) => s.api);
   for (const f of FAVORITES) assert.ok(apis.includes(f), f);
+});
+
+test('under an hour counts down in 30-second steps', () => {
+  assert.deepEqual(waitParts(180), [[3, 'min']]);
+  assert.deepEqual(waitParts(179), [['2:30', 'min']]);
+  assert.deepEqual(waitParts(150), [['2:30', 'min']]);
+  assert.deepEqual(waitParts(149), [[2, 'min']]);
+  assert.deepEqual(waitParts(45), [['0:30', 'min']]);
+  assert.deepEqual(waitParts(30), [['0:30', 'min']]);
 });
